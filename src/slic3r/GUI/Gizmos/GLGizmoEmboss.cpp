@@ -1971,7 +1971,10 @@ void GLGizmoEmboss::draw_font_list()
             bool is_selected = (actual_face_name == wx_face_name);
             ImVec2 selectable_size(0, m_imgui->scaled(32.f / 15.f));
             ImGuiSelectableFlags flags = 0;
-            if (ImGui::BBLSelectable(face.name_truncated.c_str(), is_selected, flags, selectable_size)) {
+            const bool clicked = ImGui::BBLSelectable(face.name_truncated.c_str(), is_selected, flags, selectable_size);
+            // Automation picks a font by its full name, which the shortened label may not show.
+            m_imgui->record_item_name(ImGui::GetItemID(), wx_face_name.utf8_string(), "option");
+            if (clicked) {
                 if (!select_facename(wx_face_name)) {
                     del_index = idx;
                     MessageDialog(wxGetApp().plater(), GUI::format_wxstr(_L("Font \"%1%\" can't be selected."), wx_face_name));
