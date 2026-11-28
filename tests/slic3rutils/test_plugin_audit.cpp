@@ -1445,7 +1445,7 @@ class ReadingHandler(urllib.request.BaseHandler):
 // happens inside a plugin context. Code from exec() runs as "<string>", which is not stdlib, so
 // attempt() and fetch() stand in for plugin code.
 const char* const AUDIT_SETUP = R"PY(
-import http.client, http.server, os, pathlib, shutil, socket, subprocess, sys, tempfile, threading
+import http.client, http.server, os, pathlib, shutil, socket, socketserver, subprocess, sys, tempfile, threading
 import urllib.request, zipfile
 if os.name != "nt":
     import pty
@@ -1499,7 +1499,15 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass
 
-server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+class Server(http.server.ThreadingHTTPServer):
+    # HTTPServer.server_bind() looks up the host's full name, a reverse DNS query that takes
+    # over 30 seconds on some macOS machines. Nothing here reads server_name.
+    def server_bind(self):
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
+
+
+server = Server(("127.0.0.1", 0), Handler)
 server_thread = threading.Thread(target=server.serve_forever, daemon=True)
 server_thread.start()
 PORT = server.server_address[1]
