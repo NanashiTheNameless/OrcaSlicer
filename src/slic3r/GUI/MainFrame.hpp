@@ -630,6 +630,10 @@ public:
     ResizeEdgePanel* m_edge_bottom{nullptr};
     ResizeEdgePanel* m_edge_left{nullptr};
     ResizeEdgePanel* m_edge_right{nullptr};
+    // Maximized/fullscreen state from the latest GDK window-state-event. The size
+    // event of a maximize can arrive before wx updates IsMaximized(), so the edge
+    // panels are updated from this state instead.
+    bool             m_gdk_maximized_or_fullscreen{false};
     void update_edge_panels();
 #endif // __WXGTK__
 };

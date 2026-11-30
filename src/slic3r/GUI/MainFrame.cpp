@@ -434,6 +434,17 @@ DPIFrame(NULL, wxID_ANY, "", wxDefaultPosition, wxDefaultSize, BORDERLESS_FRAME_
     m_edge_bottom = new ResizeEdgePanel(this, ResizeEdgePanel::Bottom);
     m_edge_left   = new ResizeEdgePanel(this, ResizeEdgePanel::Left);
     m_edge_right  = new ResizeEdgePanel(this, ResizeEdgePanel::Right);
+
+    // The edge panels are transparent, so while shown on a maximized or fullscreen
+    // window they show the desktop behind it through a strip at the window edge.
+    g_signal_connect(m_widget, "window-state-event",
+        G_CALLBACK(+[](GtkWidget*, GdkEventWindowState* event, gpointer data) -> gboolean {
+            MainFrame* frame = static_cast<MainFrame*>(data);
+            frame->m_gdk_maximized_or_fullscreen =
+                (event->new_window_state & (GDK_WINDOW_STATE_MAXIMIZED | GDK_WINDOW_STATE_FULLSCREEN)) != 0;
+            frame->update_edge_panels();
+            return FALSE;
+        }), this);
 #endif
 
 #ifdef __WXMSW__
@@ -1349,7 +1360,7 @@ void MainFrame::update_edge_panels()
 {
     if (!m_edge_bottom) return;
 
-    bool hide = IsMaximized() || IsFullScreen();
+    const bool hide = m_gdk_maximized_or_fullscreen;
     m_edge_bottom->Show(!hide);
     m_edge_left->Show(!hide);
     m_edge_right->Show(!hide);
