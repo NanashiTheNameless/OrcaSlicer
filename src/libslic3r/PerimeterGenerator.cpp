@@ -131,25 +131,33 @@ static bool detect_steep_overhang(const PrintRegionConfig *config,
     return false;
 }
 
-static void reorder_oddeven_loops(std::vector<int>& even_odd, LoopSequence sequense, int loops_count, int outer_walls) {
-    int _loops_semicount = loops_count / 2;
-    switch (sequense) {
-    case LoopSequence::InwardOutward:
-        for (int _il = 0; _il <= loops_count; _il++) {
-            even_odd[_il] = (_loops_semicount >= _il) ? _il * 2 + outer_walls : -outer_walls - 1 - (loops_count - _il) * 2;
-        }
-        break;
-    case LoopSequence::InwardInward:
-        for (int _il = 0; _il <= loops_count; _il++) {
-            even_odd[_il] = (_loops_semicount >= _il) ? _il * 2 + outer_walls : -outer_walls - 1 - (_il - _loops_semicount - 1) * 2;
-        }
-        break;
-    case LoopSequence::OutwardOutward:
-        for (int _il = 0; _il <= loops_count; _il++) {
-            even_odd[_il] = (_loops_semicount >= _il) ? (_loops_semicount - _il) * 2 + outer_walls : -outer_walls - 1 - (loops_count - _il) * 2;
-        }
-        break;
-    }
+// Fills even_odd (sized loop_number + 1) with the inset indices of the walls in the order odd-even prints them. The
+// first pass lays every other wall and the second fills the gaps between them; a wall of the second pass is stored
+// negated. With outermost wall control (outer_walls == 1) the outer wall is left out of both passes: its slot keeps
+// the 0 it was initialised with, so it prints last.
+// The first pass normally starts at the first wall it orders. With staggered perimeters the odd insets are raised
+// by half a layer, so the first pass takes the even insets instead, and a raised wall is never laid before the
+// walls beside it. A single inner wall stays in the first pass either way.
+static void reorder_oddeven_loops(std::vector<int>& even_odd, LoopSequence sequence, int loop_number, int outer_walls, bool staggered)
+{
+    const int first_parity = (staggered && loop_number > outer_walls) ? 0 : outer_walls % 2;
+    std::vector<int> first, second;
+    for (int inset = outer_walls; inset <= loop_number; ++inset)
+        (inset % 2 == first_parity ? first : second).push_back(inset);
+    // A negated inset 0 would read as a first pass wall. It cannot happen: inset 0 is either left out (outer_walls 1)
+    // or even, and the first pass then takes the even insets.
+    assert(second.empty() || second.front() > 0);
+
+    if (sequence == LoopSequence::OutwardOutward)
+        std::reverse(first.begin(), first.end());
+    if (sequence != LoopSequence::InwardInward)
+        std::reverse(second.begin(), second.end());
+
+    size_t slot = 0;
+    for (int inset : first)
+        even_odd[slot++] = inset;
+    for (int inset : second)
+        even_odd[slot++] = -inset;
 }
 
 
@@ -2408,10 +2416,10 @@ void PerimeterGenerator::process_classic()
                 if (entities.entities.size() > 2) {                 // 3 walls minimum needed to do odd-even ordering
                     std::vector<int> _even_odd(loop_number + 1, 0); // calculate new order
                     int              _outer_walls = this->config->outermost_wall_control ? 1 : 0;
-                    int              _loops_count = loop_number - _outer_walls;
                     float            _flow_ratio  = config->even_loops_flow_ratio;
 
-                    reorder_oddeven_loops(_even_odd, this->config->loop_sequence, _loops_count, _outer_walls);
+                    // The classic generator does not stagger perimeters, so there is no raised wall to keep last.
+                    reorder_oddeven_loops(_even_odd, this->config->loop_sequence, loop_number, _outer_walls, false);
 
                     ExtrusionEntityCollection _new_extrusion; // sort perimeters by the order
                     for (int _ip = 0; _ip <= loop_number; _ip++)
@@ -3577,9 +3585,9 @@ void PerimeterGenerator::process_arachne()
                 if (ordered_extrusions.size() > 2) { // 3 walls minimum needed to do odd-even ordering
                     std::vector<int> _even_odd(loop_number + 1, 0); // calculate new order
                     int              _outer_walls = this->config->outermost_wall_control ? 1 : 0 ;
-                    int              _loops_count = loop_number - _outer_walls;
 
-                    reorder_oddeven_loops(_even_odd, this->config->loop_sequence, _loops_count, _outer_walls);
+                    reorder_oddeven_loops(_even_odd, this->config->loop_sequence, loop_number, _outer_walls,
+                                          this->config->staggered_perimeters);
 
                     std::vector<PerimeterGeneratorArachneExtrusion> _new_extrusion; // sort perimeters by the order
                     _new_extrusion.reserve(ordered_extrusions.size());
