@@ -36,6 +36,9 @@
         <key>CFBundleURLSchemes</key>
         <array>
           <string>orcaslicer</string>
+          <string>prusaslicer</string>
+          <string>bambustudio</string>
+          <string>cura</string>
         </array>
       </dict>
     </array>

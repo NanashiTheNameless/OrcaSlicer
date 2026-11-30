@@ -92,9 +92,9 @@ Platforms:
   On Windows versions that only honour the `permonitor` (v1) fallback, wx's
   `IsPerMonitorDPIAware()` accepts only PMv2, so no DPI handling runs there [source]
   `src/msw/nonownedwnd.cpp:IsPerMonitorDPIAware, wxNonOwnedWindow::HandleDPIChange`.
-- **macOS.** `src/dev-utils/platform/osx/Info.plist.in` (the template `src/CMakeLists.txt`
-  configures) sets `NSPrincipalClass=NSApplication` (the key `docs/doxygen/overviews/high_dpi.md:339-341` requires) and
-  `NSHighResolutionCapable=true`. Its standard PPI is 72, not 96 (`include/wx/display.h`
+- **macOS.** The bundle's Info.plist comes from `cmake/modules/MacOSXBundleInfo.plist.in`, the template
+  CMake picks up from `CMAKE_MODULE_PATH`. It sets neither `NSPrincipalClass=NSApplication` (the key
+  `docs/doxygen/overviews/high_dpi.md:339-341` requires) nor `NSHighResolutionCapable`. Its standard PPI is 72, not 96 (`include/wx/display.h`
   `wxDisplay::GetStdPPIValue`; documented `interface/wx/display.h:196-211`).
 - **GTK3** (the Linux build: `option(DEP_WX_GTK3 … ON)` in `deps/CMakeLists.txt`, Flatpak too).
   "wxGTK only supports integer scaling factors currently and fractional scales are rounded to
