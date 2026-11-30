@@ -1743,9 +1743,9 @@ bool raised_wall(const ExtrusionLoop *loop)
 // pass to the raised walls.
 TEST_CASE("Odd-even wall order prints the walls brick layers raise after the walls beside them", "[Perimeters]")
 {
-    const char *loop_sequence          = GENERATE("inward/outward", "inward/inward", "outward/outward");
-    const bool  outermost_wall_control = GENERATE(true, false);
-    CAPTURE(loop_sequence, outermost_wall_control);
+    const LoopSequence loop_sequence          = GENERATE(LoopSequence::InwardOutward, LoopSequence::InwardInward, LoopSequence::OutwardOutward);
+    const bool         outermost_wall_control = GENERATE(true, false);
+    CAPTURE(int(loop_sequence), outermost_wall_control);
 
     DynamicPrintConfig config = DynamicPrintConfig::full_print_config();
     config.set_deserialize_strict({
@@ -1758,9 +1758,10 @@ TEST_CASE("Odd-even wall order prints the walls brick layers raise after the wal
         { "sparse_infill_density",      "15%" },
         { "staggered_perimeters",       true },
         { "wall_sequence",              "odd-even wall" },
-        { "loop_sequence",              loop_sequence },
         { "outermost_wall_control",     outermost_wall_control },
     });
+    // Set as an enum: the option's serialized keys are not the inward/outward names its GUI lists.
+    config.set_key_value("loop_sequence", new ConfigOptionEnum<LoopSequence>(loop_sequence));
 
     Print print;
     init_and_process_print({ cube(20.) }, print, config);
