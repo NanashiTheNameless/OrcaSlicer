@@ -1727,3 +1727,69 @@ TEST_CASE("Changing the brim updates the wall order of the first layer", "[Perim
     REQUIRE(before != fresh);
     CHECK(after == fresh);
 }
+
+namespace {
+
+// A wall that brick layers lifts by half a layer.
+bool raised_wall(const ExtrusionLoop *loop)
+{
+    return std::any_of(loop->paths.begin(), loop->paths.end(), [](const ExtrusionPath &path) { return path.z_offset != 0.f; });
+}
+
+} // namespace
+
+// Brick layers lift every other wall by half a layer, so those walls have to go down after the walls beside them,
+// whatever order odd-even picks for its two passes. Holding the outer wall back for last must not hand the first
+// pass to the raised walls.
+TEST_CASE("Odd-even wall order prints the walls brick layers raise after the walls beside them", "[Perimeters]")
+{
+    const char *loop_sequence          = GENERATE("inward/outward", "inward/inward", "outward/outward");
+    const bool  outermost_wall_control = GENERATE(true, false);
+    CAPTURE(loop_sequence, outermost_wall_control);
+
+    DynamicPrintConfig config = DynamicPrintConfig::full_print_config();
+    config.set_deserialize_strict({
+        // Only the Arachne generator staggers perimeters.
+        { "wall_generator",             "arachne" },
+        { "layer_height",               0.2 },
+        { "initial_layer_print_height", 0.2 },
+        // Five walls give each pass two inner walls, and odd-even needs three to reorder anything.
+        { "wall_loops",                 5 },
+        { "sparse_infill_density",      "15%" },
+        { "staggered_perimeters",       true },
+        { "wall_sequence",              "odd-even wall" },
+        { "loop_sequence",              loop_sequence },
+        { "outermost_wall_control",     outermost_wall_control },
+    });
+
+    Print print;
+    init_and_process_print({ cube(20.) }, print, config);
+    REQUIRE_FALSE(print.objects().empty());
+
+    int raised = 0, raised_before_a_wall_beside_it = 0, outer_wall_not_last = 0;
+    const auto layers = print.objects().front()->layers();
+    for (size_t layer_id = 0; layer_id < layers.size(); ++ layer_id)
+        for (const LayerRegion *region : layers[layer_id]->regions())
+            for (const ExtrusionEntity *island : region->perimeters.entities) {
+                std::vector<const ExtrusionLoop*> loops;
+                for (const ExtrusionEntity *entity : static_cast<const ExtrusionEntityCollection*>(island)->entities)
+                    if (entity->is_loop())
+                        loops.push_back(static_cast<const ExtrusionLoop*>(entity));
+                bool seen_raised = false;
+                for (const ExtrusionLoop *loop : loops) {
+                    if (raised_wall(loop)) {
+                        seen_raised = true;
+                        ++ raised;
+                    } else if (seen_raised && loop->inset_idx > 0)
+                        ++ raised_before_a_wall_beside_it;
+                }
+                // Odd-even, and with it outermost wall control, starts after the first layer.
+                if (outermost_wall_control && layer_id > 0 && ! loops.empty() && loops.back()->inset_idx != 0)
+                    ++ outer_wall_not_last;
+            }
+
+    // Without raised walls the order check below would pass on any order.
+    REQUIRE(raised > 0);
+    CHECK(raised_before_a_wall_beside_it == 0);
+    CHECK(outer_wall_not_last == 0);
+}
