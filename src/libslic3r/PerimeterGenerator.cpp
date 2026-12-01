@@ -459,8 +459,11 @@ static ExtrusionEntityCollection traverse_extrusions(const PerimeterGenerator& p
         // PPS: Odd-Even wall order
         float _flow_ratio = 1;
         bool  _is_even    = extrusion->is_even;
-        if (_is_even)
-            _flow_ratio = perimeter_generator.config->even_loops_flow_ratio; //PPS: Here can put the code of implementation of staggered perimeters
+        // Orca: a wall that brick layers raise takes its flow from staggered_perimeter_flow_ratio alone. With staggered
+        // perimeters the odd insets are exactly odd-even's second pass, so the even loop ratio would stack on top of it.
+        const bool raised_by_brick_layers = perimeter_generator.config->staggered_perimeters && extrusion->inset_idx % 2 == 1;
+        if (_is_even && !raised_by_brick_layers)
+            _flow_ratio = perimeter_generator.config->even_loops_flow_ratio;
 
         const bool    is_external = extrusion->inset_idx == 0;
         ExtrusionRole role = is_external ? erExternalPerimeter : erPerimeter;
