@@ -3229,8 +3229,8 @@ StringObjectException Print::validate(std::vector<StringObjectException> *warnin
                 m_default_region_config.staggered_perimeters && m_default_region_config.wall_sequence == WallSequence::OddEven &&
                 m_default_region_config.outermost_wall_control)
                 warn(L("With Stagger perimeters and the Odd-Even wall order, Outermost wall control prints the outer wall "
-                       "after the raised inner wall beside it. Turn off Outermost wall control to print the outer wall "
-                       "before the raised walls."),
+                       "after the raised inner wall beside it. Turn off Outermost wall control, or choose another wall order, "
+                       "to print the outer wall before the raised walls."),
                      "outermost_wall_control");
 
             // check adaptive pressure advance model of every extruder variant column of the used filaments
