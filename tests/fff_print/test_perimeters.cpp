@@ -1858,3 +1858,71 @@ TEST_CASE("Odd-even wall order prints the walls brick layers raise after the wal
     CHECK(raised_before_a_wall_beside_it == 0);
     CHECK(outer_wall_not_last == 0);
 }
+
+namespace {
+
+// The flow (mm3 per mm summed over the paths) of each wall loop on the middle layer that `selected` picks, in order.
+template<class Select>
+std::vector<double> middle_layer_wall_flows(bool staggered_perimeters, double even_loops_flow_ratio, Select selected)
+{
+    DynamicPrintConfig config = DynamicPrintConfig::full_print_config();
+    config.set_deserialize_strict({
+        // Only the Arachne generator staggers perimeters.
+        { "wall_generator",             "arachne" },
+        { "layer_height",               0.2 },
+        { "initial_layer_print_height", 0.2 },
+        { "wall_loops",                 5 },
+        { "sparse_infill_density",      "15%" },
+        { "wall_sequence",              "odd-even wall" },
+        { "staggered_perimeters",       staggered_perimeters },
+        { "even_loops_flow_ratio",      even_loops_flow_ratio },
+    });
+    Print print;
+    init_and_process_print({ cube(20.) }, print, config);
+    const auto layers = print.objects().front()->layers();
+    // 100 layers; odd-even starts after the first layer and brick layers stop raising walls near the top.
+    const Layer *layer = layers[layers.size() / 2];
+    std::vector<double> flows;
+    for (const LayerRegion *region : layer->regions())
+        for (const ExtrusionEntity *island : region->perimeters.entities)
+            for (const ExtrusionEntity *entity : static_cast<const ExtrusionEntityCollection*>(island)->entities)
+                if (entity->is_loop()) {
+                    const auto *loop = static_cast<const ExtrusionLoop*>(entity);
+                    if (! selected(*loop))
+                        continue;
+                    double flow = 0.;
+                    for (const ExtrusionPath &path : loop->paths)
+                        flow += path.mm3_per_mm;
+                    flows.push_back(flow);
+                }
+    return flows;
+}
+
+} // namespace
+
+// Brick layers raise exactly the walls that odd-even prints in its second pass, and give them their own flow ratio.
+// The even loop flow ratio must not stack on top of it, while it still sets the second pass flow without brick layers.
+TEST_CASE("The even loop flow ratio leaves the walls brick layers raise to the staggered wall flow ratio", "[Perimeters]")
+{
+    const auto raised = [](const ExtrusionLoop &loop) {
+        return std::any_of(loop.paths.begin(), loop.paths.end(), [](const ExtrusionPath &path) { return path.z_offset != 0.f; });
+    };
+    const std::vector<double> plain   = middle_layer_wall_flows(true, 1.0, raised);
+    const std::vector<double> boosted = middle_layer_wall_flows(true, 1.5, raised);
+    REQUIRE_FALSE(plain.empty());
+    REQUIRE(boosted.size() == plain.size());
+    for (size_t i = 0; i < plain.size(); ++ i)
+        CHECK_THAT(boosted[i], Catch::Matchers::WithinRel(plain[i], 1e-6));
+
+    SECTION("without brick layers the ratio still scales the second pass") {
+        const auto second_pass = [](const ExtrusionLoop &loop) {
+            return ! loop.paths.empty() && loop.paths.front().is_even;
+        };
+        const std::vector<double> even_plain   = middle_layer_wall_flows(false, 1.0, second_pass);
+        const std::vector<double> even_boosted = middle_layer_wall_flows(false, 1.5, second_pass);
+        REQUIRE_FALSE(even_plain.empty());
+        REQUIRE(even_boosted.size() == even_plain.size());
+        for (size_t i = 0; i < even_plain.size(); ++ i)
+            CHECK_THAT(even_boosted[i], Catch::Matchers::WithinRel(1.5 * even_plain[i], 1e-6));
+    }
+}
