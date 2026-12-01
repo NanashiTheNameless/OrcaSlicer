@@ -10,6 +10,7 @@
 #include "libslic3r/ExtrusionEntityCollection.hpp"
 #include "libslic3r/Layer.hpp"
 #include "libslic3r/Print.hpp"
+#include "libslic3r/PrintBase.hpp"
 #include "libslic3r/GCodeReader.hpp"
 #include "libslic3r/Model.hpp"
 #include "libslic3r/TriangleMesh.hpp"
@@ -1857,4 +1858,48 @@ TEST_CASE("Odd-even wall order prints the walls brick layers raise after the wal
     REQUIRE(raised > 0);
     CHECK(raised_before_a_wall_beside_it == 0);
     CHECK(outer_wall_not_last == 0);
+}
+
+// Holding the outer wall back for last puts it after the raised first inner wall once brick layers and odd-even
+// meet, which the wall order cannot avoid, so slicing says so. Without any one of the four settings the outer wall
+// is not printed beside a raised wall it follows, and there is nothing to warn about.
+TEST_CASE("Outermost wall control warns when brick layers and odd-even wall order put the outer wall after a raised wall", "[Perimeters]")
+{
+    struct Settings {
+        const char *wall_generator;
+        bool        staggered_perimeters;
+        const char *wall_sequence;
+        bool        outermost_wall_control;
+        bool        warns;
+    };
+    const Settings settings = GENERATE(values<Settings>({
+        { "arachne", true,  "odd-even wall",         true,  true },
+        // Only the Arachne generator staggers perimeters.
+        { "classic", true,  "odd-even wall",         true,  false },
+        { "arachne", false, "odd-even wall",         true,  false },
+        { "arachne", true,  "inner wall/outer wall", true,  false },
+        { "arachne", true,  "odd-even wall",         false, false } }));
+    CAPTURE(settings.wall_generator, settings.staggered_perimeters, settings.wall_sequence, settings.outermost_wall_control);
+
+    DynamicPrintConfig config = DynamicPrintConfig::full_print_config();
+    config.set_deserialize_strict({
+        // The default config fails validation on relative extrusion without a G92 E0 at each layer.
+        { "use_relative_e_distances", false },
+        { "wall_loops",               5 },
+        { "wall_generator",           settings.wall_generator },
+        { "staggered_perimeters",     settings.staggered_perimeters },
+        { "wall_sequence",            settings.wall_sequence },
+        { "outermost_wall_control",   settings.outermost_wall_control },
+    });
+    Print print;
+    Model model;
+    init_print({ cube(20.) }, print, model, config);
+
+    std::vector<StringObjectException> warnings;
+    const StringObjectException error = print.validate(&warnings);
+    INFO(error.string);
+    REQUIRE(error.string.empty());
+    const auto warned = std::count_if(warnings.begin(), warnings.end(),
+                                      [](const StringObjectException &warning) { return warning.opt_key == "outermost_wall_control"; });
+    CHECK(warned == (settings.warns ? 1 : 0));
 }
