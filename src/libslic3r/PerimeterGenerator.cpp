@@ -131,16 +131,28 @@ static bool detect_steep_overhang(const PrintRegionConfig *config,
     return false;
 }
 
+// Orca: brick layers (staggered perimeters) raise every other wall by half a layer. When odd-even holds the outer wall
+// back for last (outermost wall control), the outer wall is left out of that alternation: the raised walls are insets
+// 2, 4, ..., so the first inner wall stays level with the outer wall printed beside it. Otherwise insets 1, 3, ... are
+// raised. Either way the raised walls are those odd-even puts in its second pass.
+static bool raised_by_brick_layers(const PrintRegionConfig &config, int inset_idx)
+{
+    if (!config.staggered_perimeters)
+        return false;
+    if (config.wall_sequence == WallSequence::OddEven && config.outermost_wall_control)
+        return inset_idx > 0 && inset_idx % 2 == 0;
+    return inset_idx % 2 == 1;
+}
+
 // Fills even_odd (sized loop_number + 1) with the inset indices of the walls in the order odd-even prints them. The
 // first pass lays every other wall and the second fills the gaps between them; a wall of the second pass is stored
 // negated. With outermost wall control (outer_walls == 1) the outer wall is left out of both passes: its slot keeps
 // the 0 it was initialised with, so it prints last.
-// The first pass normally starts at the first wall it orders. With staggered perimeters the odd insets are raised
-// by half a layer, so the first pass takes the even insets instead, and a raised wall is never laid before the
-// walls beside it. A single inner wall stays in the first pass either way.
-static void reorder_oddeven_loops(std::vector<int>& even_odd, LoopSequence sequence, int loop_number, int outer_walls, bool staggered)
+// The first pass starts at the first wall it orders, which brick layers never raise, so a raised wall is never laid
+// before the walls beside it.
+static void reorder_oddeven_loops(std::vector<int>& even_odd, LoopSequence sequence, int loop_number, int outer_walls)
 {
-    const int first_parity = (staggered && loop_number > outer_walls) ? 0 : outer_walls % 2;
+    const int first_parity = outer_walls % 2;
     std::vector<int> first, second;
     for (int inset = outer_walls; inset <= loop_number; ++inset)
         (inset % 2 == first_parity ? first : second).push_back(inset);
@@ -459,10 +471,10 @@ static ExtrusionEntityCollection traverse_extrusions(const PerimeterGenerator& p
         // PPS: Odd-Even wall order
         float _flow_ratio = 1;
         bool  _is_even    = extrusion->is_even;
-        // Orca: a wall that brick layers raise takes its flow from staggered_perimeter_flow_ratio alone. With staggered
-        // perimeters the odd insets are exactly odd-even's second pass, so the even loop ratio would stack on top of it.
-        const bool raised_by_brick_layers = perimeter_generator.config->staggered_perimeters && extrusion->inset_idx % 2 == 1;
-        if (_is_even && !raised_by_brick_layers)
+        // Orca: a wall that brick layers raise takes its flow from staggered_perimeter_flow_ratio alone. The raised
+        // walls are exactly odd-even's second pass, so the even loop ratio would stack on top of it.
+        const bool raised = raised_by_brick_layers(*perimeter_generator.config, extrusion->inset_idx);
+        if (_is_even && !raised)
             _flow_ratio = perimeter_generator.config->even_loops_flow_ratio;
 
         const bool    is_external = extrusion->inset_idx == 0;
@@ -674,8 +686,8 @@ static ExtrusionEntityCollection traverse_extrusions(const PerimeterGenerator& p
                 assert(extrusion_loop.paths.front().first_point() == extrusion_loop.paths.back().last_point());
 
 				//This is for staggered layers.
-				//All odd perimeters are staggerd up by half the layer height
-                if (extrusion->inset_idx % 2 == 1 && perimeter_generator.config->staggered_perimeters) {
+				//Every other perimeter is staggered up by half the layer height
+                if (raised) {
                     for (size_t path_idx = 0; path_idx < extrusion_loop.paths.size(); path_idx++) {
                         ExtrusionPath& cur_path = extrusion_loop.paths[path_idx];
                         check_and_stagger_path(cur_path);
@@ -710,8 +722,8 @@ static ExtrusionEntityCollection traverse_extrusions(const PerimeterGenerator& p
                 }
 
 				//This is for staggered layers.
-				//All odd perimeters are staggerd up by half the layer height
-                if (extrusion->inset_idx % 2 == 1 && perimeter_generator.config->staggered_perimeters) {
+				//Every other perimeter is staggered up by half the layer height
+                if (raised) {
                     for (size_t path_idx = 0; path_idx < multi_path.paths.size(); path_idx++) {
                         ExtrusionPath& cur_path = multi_path.paths[path_idx];
                         check_and_stagger_path(cur_path);
@@ -2421,8 +2433,7 @@ void PerimeterGenerator::process_classic()
                     int              _outer_walls = this->config->outermost_wall_control ? 1 : 0;
                     float            _flow_ratio  = config->even_loops_flow_ratio;
 
-                    // The classic generator does not stagger perimeters, so there is no raised wall to keep last.
-                    reorder_oddeven_loops(_even_odd, this->config->loop_sequence, loop_number, _outer_walls, false);
+                    reorder_oddeven_loops(_even_odd, this->config->loop_sequence, loop_number, _outer_walls);
 
                     ExtrusionEntityCollection _new_extrusion; // sort perimeters by the order
                     for (int _ip = 0; _ip <= loop_number; _ip++)
@@ -3481,10 +3492,11 @@ void PerimeterGenerator::process_arachne()
                 }
             }
 
-            if (this->config->staggered_perimeters) { // If staggered layers are on, all odd perimeters will be staggered and should be printed after the non staggered perimeters
+            if (this->config->staggered_perimeters) { // If staggered layers are on, the staggered perimeters should be printed after the non staggered perimeters
                 std::stable_sort(ordered_extrusions.begin(), ordered_extrusions.end(),
-                    [](PerimeterGeneratorArachneExtrusion extrusion_1, PerimeterGeneratorArachneExtrusion extrusion_2) -> bool {
-                    return extrusion_1.extrusion->inset_idx % 2 < extrusion_2.extrusion->inset_idx % 2;
+                    [this](const PerimeterGeneratorArachneExtrusion &extrusion_1, const PerimeterGeneratorArachneExtrusion &extrusion_2) -> bool {
+                    return !raised_by_brick_layers(*this->config, extrusion_1.extrusion->inset_idx) &&
+                           raised_by_brick_layers(*this->config, extrusion_2.extrusion->inset_idx);
                     });
             }
 
@@ -3589,8 +3601,7 @@ void PerimeterGenerator::process_arachne()
                     std::vector<int> _even_odd(loop_number + 1, 0); // calculate new order
                     int              _outer_walls = this->config->outermost_wall_control ? 1 : 0 ;
 
-                    reorder_oddeven_loops(_even_odd, this->config->loop_sequence, loop_number, _outer_walls,
-                                          this->config->staggered_perimeters);
+                    reorder_oddeven_loops(_even_odd, this->config->loop_sequence, loop_number, _outer_walls);
 
                     std::vector<PerimeterGeneratorArachneExtrusion> _new_extrusion; // sort perimeters by the order
                     _new_extrusion.reserve(ordered_extrusions.size());
