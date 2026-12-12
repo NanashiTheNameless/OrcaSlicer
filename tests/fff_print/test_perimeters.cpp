@@ -2109,7 +2109,8 @@ bool raised_wall(const ExtrusionLoop *loop)
 
 // Brick layers lift every other wall by half a layer, so those walls have to go down after the walls beside them,
 // whatever order odd-even picks for its two passes. Holding the outer wall back for last must not hand the first
-// pass to the raised walls.
+// pass to the raised walls, and must not print the outer wall beside a first inner wall that already stands half a
+// layer higher: the outer wall is left out of the alternation, so insets 2, 4, ... are raised instead of 1, 3, ...
 TEST_CASE("Odd-even wall order prints the walls brick layers raise after the walls beside them", "[Perimeters]")
 {
     const LoopSequence loop_sequence          = GENERATE(LoopSequence::InwardOutward, LoopSequence::InwardInward, LoopSequence::OutwardOutward);
@@ -2136,7 +2137,7 @@ TEST_CASE("Odd-even wall order prints the walls brick layers raise after the wal
     init_and_process_print({ cube(20.) }, print, config);
     REQUIRE_FALSE(print.objects().empty());
 
-    int raised = 0, raised_before_a_wall_beside_it = 0, outer_wall_not_last = 0;
+    int raised = 0, raised_before_a_wall_beside_it = 0, outer_wall_not_last = 0, raised_out_of_turn = 0;
     const auto layers = print.objects().front()->layers();
     for (size_t layer_id = 0; layer_id < layers.size(); ++ layer_id)
         for (const LayerRegion *region : layers[layer_id]->regions())
@@ -2150,6 +2151,10 @@ TEST_CASE("Odd-even wall order prints the walls brick layers raise after the wal
                     if (raised_wall(loop)) {
                         seen_raised = true;
                         ++ raised;
+                        // With the outer wall printed last its neighbour, inset 1, stays level with it.
+                        const int first_raised = outermost_wall_control ? 2 : 1;
+                        if (loop->inset_idx < first_raised || (loop->inset_idx - first_raised) % 2 != 0)
+                            ++ raised_out_of_turn;
                     } else if (seen_raised && loop->inset_idx > 0)
                         ++ raised_before_a_wall_beside_it;
                 }
@@ -2162,6 +2167,7 @@ TEST_CASE("Odd-even wall order prints the walls brick layers raise after the wal
     REQUIRE(raised > 0);
     CHECK(raised_before_a_wall_beside_it == 0);
     CHECK(outer_wall_not_last == 0);
+    CHECK(raised_out_of_turn == 0);
 }
 
 namespace {
@@ -2230,48 +2236,4 @@ TEST_CASE("The even loop flow ratio leaves the walls brick layers raise to the s
         for (size_t i = 0; i < even_plain.size(); ++ i)
             CHECK_THAT(even_boosted[i], Catch::Matchers::WithinRel(1.5 * even_plain[i], 1e-6));
     }
-}
-
-// Holding the outer wall back for last puts it after the raised first inner wall once brick layers and odd-even
-// meet, which the wall order cannot avoid, so slicing says so. Without any one of the four settings the outer wall
-// is not printed beside a raised wall it follows, and there is nothing to warn about.
-TEST_CASE("Outermost wall control warns when brick layers and odd-even wall order put the outer wall after a raised wall", "[Perimeters]")
-{
-    struct Settings {
-        const char *wall_generator;
-        bool        staggered_perimeters;
-        const char *wall_sequence;
-        bool        outermost_wall_control;
-        bool        warns;
-    };
-    const Settings settings = GENERATE(values<Settings>({
-        { "arachne", true,  "odd-even wall",         true,  true },
-        // Only the Arachne generator staggers perimeters.
-        { "classic", true,  "odd-even wall",         true,  false },
-        { "arachne", false, "odd-even wall",         true,  false },
-        { "arachne", true,  "inner wall/outer wall", true,  false },
-        { "arachne", true,  "odd-even wall",         false, false } }));
-    CAPTURE(settings.wall_generator, settings.staggered_perimeters, settings.wall_sequence, settings.outermost_wall_control);
-
-    DynamicPrintConfig config = DynamicPrintConfig::full_print_config();
-    config.set_deserialize_strict({
-        // The default config fails validation on relative extrusion without a G92 E0 at each layer.
-        { "use_relative_e_distances", false },
-        { "wall_loops",               5 },
-        { "wall_generator",           settings.wall_generator },
-        { "staggered_perimeters",     settings.staggered_perimeters },
-        { "wall_sequence",            settings.wall_sequence },
-        { "outermost_wall_control",   settings.outermost_wall_control },
-    });
-    Print print;
-    Model model;
-    init_print({ cube(20.) }, print, model, config);
-
-    std::vector<StringObjectException> warnings;
-    const StringObjectException error = print.validate(&warnings);
-    INFO(error.string);
-    REQUIRE(error.string.empty());
-    const auto warned = std::count_if(warnings.begin(), warnings.end(),
-                                      [](const StringObjectException &warning) { return warning.opt_key == "outermost_wall_control"; });
-    CHECK(warned == (settings.warns ? 1 : 0));
 }
