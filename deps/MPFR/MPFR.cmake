@@ -32,7 +32,7 @@ else ()
     # without autotools. (GitHub macOS runners used by the universal-combine job
     # may not have autoreconf installed.)
     set(_mpfr_configure_cmd
-        env "CC=${CMAKE_C_COMPILER}" "CXX=${CMAKE_CXX_COMPILER}" "CFLAGS=${_gmp_ccflags}" "CXXFLAGS=${_gmp_ccflags}" "LDFLAGS=${CMAKE_EXE_LINKER_FLAGS}"
+        env "CC=${DEP_CC}" "CXX=${DEP_CXX}" "CFLAGS=${_gmp_ccflags}" "CXXFLAGS=${_gmp_ccflags}" "LDFLAGS=${CMAKE_EXE_LINKER_FLAGS}"
             ./configure ${_cross_compile_arg} --prefix=${DESTDIR} --enable-shared=no --enable-static=yes --with-gmp=${DESTDIR} ${_gmp_build_tgt}
     )
 
