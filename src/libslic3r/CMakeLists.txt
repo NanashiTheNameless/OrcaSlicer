@@ -369,6 +369,7 @@ set(lisbslic3r_sources
     Line.hpp
     LocalesUtils.cpp
     LocalesUtils.hpp
+    Machine.hpp
     MarchingSquares.hpp
     Measure.cpp
     Measure.hpp
@@ -429,6 +430,7 @@ set(lisbslic3r_sources
     PolygonTrimmer.hpp
     Polyline.cpp
     Polyline.hpp
+    PortableRandom.hpp
     PresetBundle.cpp
     PresetBundle.hpp
     PrinterBedAssets.hpp
@@ -452,6 +454,8 @@ set(lisbslic3r_sources
     MaterialType.hpp
     PrintConfig.cpp
     PrintConfig.hpp
+    PrintConfigCardinality.cpp
+    PrintConfigCardinality.hpp
     Print.cpp
     Print.hpp
     PrintObject.cpp
