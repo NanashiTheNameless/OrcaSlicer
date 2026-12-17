@@ -3270,16 +3270,6 @@ StringObjectException Print::validate(std::vector<StringObjectException> *warnin
             if (m_default_region_config.precise_outer_wall && m_default_region_config.wall_sequence != WallSequence::InnerOuter)
                 warn(L("The precise wall option will be ignored for outer-inner or inner-outer-inner wall sequences."), "precise_outer_wall");
 
-            // Brick layers raise the inner walls with an odd index, so the first inner wall is raised. Outermost wall
-            // control prints the outer wall after it, beside a wall that already stands half a layer higher.
-            if (m_default_object_config.wall_generator == PerimeterGeneratorType::Arachne &&
-                m_default_region_config.staggered_perimeters && m_default_region_config.wall_sequence == WallSequence::OddEven &&
-                m_default_region_config.outermost_wall_control)
-                warn(L("With Stagger perimeters and the Odd-Even wall order, Outermost wall control prints the outer wall "
-                       "after the raised inner wall beside it. Turn off Outermost wall control, or choose another wall order, "
-                       "to print the outer wall before the raised walls."),
-                     "outermost_wall_control");
-
             // check adaptive pressure advance model of every extruder variant column of the used filaments
             const std::vector<int> &self_index = m_config.filament_self_index.values;
             const size_t pa_columns = std::max(m_config.adaptive_pressure_advance_model.size(), size_t(extruders.back()) + 1);
