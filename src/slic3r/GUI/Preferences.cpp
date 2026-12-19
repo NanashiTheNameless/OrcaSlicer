@@ -1933,7 +1933,6 @@ PreferencesDialog::PreferencesDialog(wxWindow *parent, wxWindowID id, const wxSt
     : DPIDialog(parent, id, _L("Preferences"), pos, size, style)
 {
     SetBackgroundColour(*wxWHITE);
-    SetMinSize(PREFERENCES_WINDOW_SIZE);
     create();
     wxGetApp().UpdateDlgDarkUI(this);
 }
@@ -1983,8 +1982,13 @@ void PreferencesDialog::create()
 
     SetSizer(m_sizer_body);
     Layout();
-    Fit();
+
+    // Shrink the dialog when it doesn't fit the screen (high UI scaling on a small display).
+    // The pages scroll vertically, so nothing is lost.
+    fit_in_display(*this, PREFERENCES_WINDOW_SIZE);
+    SetMinSize(GetSize());
     CenterOnParent();
+    clamp_to_work_area(*this);
 }
 
 PreferencesDialog::~PreferencesDialog()
@@ -2053,6 +2057,10 @@ void PreferencesDialog::on_dpi_changed(const wxRect &suggested_rect) {
     event.SetInt(sel);
     event.SetEventObject(m_pref_tabs);
     m_pref_tabs->GetEventHandler()->ProcessEvent(event);
+
+    SetMinSize(wxDefaultSize);
+    fit_in_display(*this, PREFERENCES_WINDOW_SIZE);
+    SetMinSize(GetSize());
 
     Refresh();
 }

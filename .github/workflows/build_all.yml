@@ -324,7 +324,7 @@ jobs:
           ORCA_SOURCE_DATE_EPOCH: 1000000000
         run: |
           chmod +x validator-bin/OrcaSlicer_profile_validator
-          ./validator-bin/OrcaSlicer_profile_validator -p "${{ github.workspace }}/resources/profiles" -s -l 2 -o "${{ runner.temp }}/sliced-gcode"
+          ./validator-bin/OrcaSlicer_profile_validator -p "${{ github.workspace }}/resources/profiles" -s --grouping -l 2 -o "${{ runner.temp }}/sliced-gcode"
       # The fingerprints are for comparing builds, not a check: none of the
       # steps below may fail the job.
       - name: Fingerprint the sliced G-code
