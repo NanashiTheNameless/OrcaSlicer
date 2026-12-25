@@ -73,6 +73,7 @@ on:
      - 'scripts/msix/**'
      - 'scripts/tests/test_app_signing.py'
      - 'scripts/sign_windows.ps1'
+     - 'scripts/run_unit_tests.sh'
      - 'tests/**'
 
   workflow_dispatch: # allows for manual dispatch
