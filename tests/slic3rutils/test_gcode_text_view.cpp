@@ -297,7 +297,7 @@ struct TextFrames
         const ImGuiWindow* w = ImGui::FindWindowByName("G-code");
         const auto [first, last] = GCodeTextViewTestAccess::visible_lines(window);
         const float count = float(last - first + 1);
-        const float text_height = ImGui::CalcTextSize("0").y;
+        const float text_height = Slic3r::GUI::gcode_text_height();
         const ImGuiStyle& style = ImGui::GetStyle();
         const float first_y = w->Pos.y + 0.5f * (560.f - count * text_height - (count - 1.f) * style.ItemSpacing.y);
         return ImVec2(w->Pos.x + style.WindowPadding.x + 4.f,
@@ -387,7 +387,7 @@ TEST_CASE("G-code clicks cover both halves of the row gap across the text pane",
     const float number = f.row_point(1).x;
     const float right = pane->Rect().Max.x - style.ScrollbarSize - 1.f;
     const float x = GENERATE_COPY(left, number, right);
-    const float half_height = ImGui::CalcTextSize("0").y * 0.5f;
+    const float half_height = Slic3r::GUI::gcode_text_height() * 0.5f;
     const float quarter_gap = style.ItemSpacing.y * 0.25f;
     const float upper = f.row_point(1).y + half_height + quarter_gap;
     const float lower = f.row_point(2).y - half_height - quarter_gap;
@@ -575,6 +575,10 @@ TEST_CASE("Holding a G-code scrollbar still does not request extra frames", "[GC
         CHECK_FALSE(f.imgui.requires_extra_frame());
         CHECK(GCodeTextViewTestAccess::visible_lines(f.window) == scrolled);
     }
+    // Dragging further down cannot leave the end.
+    ImGui::GetIO().MousePos.y += 2.f;
+    f.frame();
+    CHECK(GCodeTextViewTestAccess::visible_lines(f.window) == scrolled);
     ImGui::GetIO().MouseDown[0] = false;
     f.frame();
     f.imgui.reset_requires_extra_frame();

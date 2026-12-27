@@ -124,6 +124,10 @@ namespace GUI {
 
 static constexpr float PREVIEW_FONT_SCALE = 1.2f;
 
+// Row height of the G-code text, measured outside its scaled window. ImGui floors the position of
+// each row, so a fractional height would make the rows drift away from the layout computed for them.
+static float gcode_text_height() { return std::ceil(ImGui::CalcTextSize("0").y * PREVIEW_FONT_SCALE); }
+
 //BBS translation of EViewType
 //const std::string EViewType_Map[(int) GCodeViewer::EViewType::Count] = {
 //        _u8L("Line Type"),
@@ -1095,7 +1099,7 @@ void GCodeViewer::SequentialView::GCodeWindow::render(ImGuiWrapper& imgui, float
     const float wnd_height = bottom - top;
 
     // number of visible lines
-    const float text_height = ImGui::CalcTextSize("0").y * PREVIEW_FONT_SCALE;
+    const float text_height = gcode_text_height();
     const ImGuiStyle& style = ImGui::GetStyle();
     const uint64_t lines_count = static_cast<uint64_t>(std::max(0.f,
         (wnd_height - 2.0f * style.WindowPadding.y + style.ItemSpacing.y) / (text_height + style.ItemSpacing.y)));
@@ -1307,7 +1311,11 @@ void GCodeViewer::SequentialView::GCodeWindow::render(ImGuiWrapper& imgui, float
         const bool held = ImGui::ScrollbarEx(scrollbar_bounds, ImGui::GetID("##gcode_scroll"), ImGuiAxis_Y, &offset,
             static_cast<float>(m_viewport.visible_count()), static_cast<float>(m_lines_ends.size()), ImDrawFlags_RoundCornersRight);
         ImGui::PopClipRect();
-        if (held) {
+        // The sticky row resizes the thumb, which can round a held thumb to another line. Scroll only
+        // when the pointer asks for it, and never back from the end while it moves down.
+        const float drag = ImGui::GetIO().MouseDelta.y;
+        const bool was_at_end = m_viewport.last_line() == m_lines_ends.size();
+        if (held && (context.ActiveIdIsJustActivated || drag < 0.f || (drag > 0.f && !was_at_end))) {
             m_viewport.scroll_to(static_cast<uint64_t>(std::max(0.f, offset)) + 1);
             const bool at_end = m_viewport.last_line() == m_lines_ends.size();
             update_viewport();
