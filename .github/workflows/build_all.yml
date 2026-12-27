@@ -422,7 +422,9 @@ jobs:
     # tag then named a commit with no assets on the nightly release. A job
     # skipped on purpose (no arm runner, no flatpak) is not a failure and still
     # lets this run; a cancelled run has no complete build either and is skipped.
-    if: ${{ !cancelled() && !failure() && github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'NanashiTheNameless/OrcaSlicer' }}
+    # A job that no hosted runner picked up ends as cancelled without cancelling
+    # the run, and neither cancelled() nor failure() sees it, so check the results.
+    if: ${{ !cancelled() && !failure() && !contains(needs.*.result, 'cancelled') && github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'NanashiTheNameless/OrcaSlicer' }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
