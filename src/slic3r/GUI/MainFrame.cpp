@@ -429,12 +429,19 @@ MainFrame::~MainFrame()
     m_calibration_subscription = CalibrationSubscription{};
 }
 
+// A .gcode.3mf is a sliced export, not a project.
+static bool is_3mf_project(const std::string& path)
+{
+    return boost::algorithm::iends_with(path, ".3mf") && !boost::algorithm::iends_with(path, ".gcode.3mf");
+}
+
 MainFrame::MainFrame() :
 DPIFrame(NULL, wxID_ANY, "", wxDefaultPosition, wxDefaultSize, BORDERLESS_FRAME_STYLE, "mainframe")
     , m_plugin_pages(std::make_unique<PluginPages>())
     , m_printhost_queue_dlg(new PrintHostQueueDialog(this))
     // BBS
-    , m_recent_projects(18)
+    , m_recent_projects(18, "recent_projects")
+    , m_recent_3mf_projects(18, "recent_3mf_projects")
     , m_settings_dialog(this)
     , m_idle([] { return wxGetApp().input_idle_ms(); })
     , m_diff_dialog(std::make_unique<Lazy<DiffPresetDialog>>("compare_presets", 100, [this] { return make_diff_dialog(); }))
@@ -3441,13 +3448,18 @@ void MainFrame::init_menubar_as_editor()
                 open_recent_project(file_id, filename);
             }, wxID_FILE1, wxID_FILE1 + 49); // [5050, 5100)
 
-        std::vector<std::string> recent_projects = wxGetApp().app_config->get_recent_projects();
-        std::reverse(recent_projects.begin(), recent_projects.end());
-        for (const std::string& project : recent_projects)
-        {
-            m_recent_projects.AddFileToHistory(from_u8(project));
+        AppConfig& config = *wxGetApp().app_config;
+        // The list of 3MF projects starts with the ones in the list of all files. A flag says that was done,
+        // as a list the user cleared is not in the saved config either.
+        if (!config.get_bool("recent_3mf_projects_created")) {
+            std::vector<std::string> projects = config.get_recent_projects();
+            projects.erase(std::remove_if(projects.begin(), projects.end(), [](const std::string& path) { return !is_3mf_project(path); }),
+                           projects.end());
+            config.set_recent_projects(projects, "recent_3mf_projects");
+            config.set_bool("recent_3mf_projects_created", true);
         }
-        m_recent_projects.LoadThumbnails();
+        m_recent_projects.Load();
+        m_recent_3mf_projects.Load();
 
         Bind(wxEVT_UPDATE_UI, [this](wxUpdateUIEvent& evt) { evt.Enable(can_open_project() && (m_recent_projects.GetCount() > 0)); }, recent_projects_submenu->GetId());
 
@@ -4189,15 +4201,16 @@ void MainFrame::init_menubar_as_editor()
 void MainFrame::set_max_recent_count(int max)
 {
     max = max < 0 ? 0 : max > 999 ? 999 : max;
-    size_t count = m_recent_projects.GetCount();
-    m_recent_projects.SetMaxFiles(max);
-    if (count != m_recent_projects.GetCount()) {
-        count = m_recent_projects.GetCount();
-        std::vector<std::string> recent_projects;
-        for (size_t i = 0; i < count; ++i) {
-            recent_projects.push_back(into_u8(m_recent_projects.GetHistoryFile(i)));
+    bool shortened = false;
+    for (FileHistory* history : {&m_recent_projects, &m_recent_3mf_projects}) {
+        const size_t count = history->GetCount();
+        history->SetMaxFiles(max);
+        if (count != history->GetCount()) {
+            history->Save();
+            shortened = true;
         }
-        wxGetApp().app_config->set_recent_projects(recent_projects);
+    }
+    if (shortened) {
         wxGetApp().app_config->save();
         if (WebViewPanel* home = WebViewPanel::if_built())
             home->SendRecentList(-1);
@@ -4804,13 +4817,11 @@ void MainFrame::add_to_recent_projects(const wxString& filename)
     if (wxFileExists(filename))
     {
         m_recent_projects.AddFileToHistory(filename);
-        std::vector<std::string> recent_projects;
-        size_t count = m_recent_projects.GetCount();
-        for (size_t i = 0; i < count; ++i)
-        {
-            recent_projects.push_back(into_u8(m_recent_projects.GetHistoryFile(i)));
+        m_recent_projects.Save();
+        if (is_3mf_project(into_u8(filename))) {
+            m_recent_3mf_projects.AddFileToHistory(filename);
+            m_recent_3mf_projects.Save();
         }
-        wxGetApp().app_config->set_recent_projects(recent_projects);
         if (WebViewPanel* home = WebViewPanel::if_built())
             home->SendRecentList(0);
     }
@@ -4880,14 +4891,32 @@ inline void MainFrame::FileHistory::SetMaxFiles(int max)
         RemoveFileFromHistory(--numFiles);
 }
 
-void MainFrame::get_recent_projects(boost::property_tree::wptree &tree, int images)
+void MainFrame::FileHistory::Load()
 {
-    for (size_t i = 0; i < m_recent_projects.GetCount(); ++i) {
+    std::vector<std::string> files = wxGetApp().app_config->get_recent_projects(m_config_section);
+    std::reverse(files.begin(), files.end());
+    for (const std::string& file : files)
+        AddFileToHistory(from_u8(file));
+    LoadThumbnails();
+}
+
+void MainFrame::FileHistory::Save() const
+{
+    std::vector<std::string> files;
+    for (size_t i = 0; i < GetCount(); ++i)
+        files.push_back(into_u8(GetHistoryFile(i)));
+    wxGetApp().app_config->set_recent_projects(files, m_config_section);
+}
+
+void MainFrame::get_recent_projects(boost::property_tree::wptree &tree, int images, bool only_3mf)
+{
+    const FileHistory& history = only_3mf ? m_recent_3mf_projects : m_recent_projects;
+    for (size_t i = 0; i < history.GetCount(); ++i) {
         boost::property_tree::wptree item;
-        std::wstring proj = m_recent_projects.GetHistoryFile(i).ToStdWstring();
+        std::wstring proj = history.GetHistoryFile(i).ToStdWstring();
         item.put(L"project_name", proj.substr(proj.find_last_of(L"/\\") + 1));
         item.put(L"path", proj);
-        item.put(L"published", m_recent_projects.GetPublished(i) ? L"1" : L"0");
+        item.put(L"published", history.GetPublished(i) ? L"1" : L"0");
         boost::system::error_code ec;
         std::time_t t = boost::filesystem::last_write_time(proj, ec);
         if (!ec) {
@@ -4899,7 +4928,7 @@ void MainFrame::get_recent_projects(boost::property_tree::wptree &tree, int imag
                                           date.FormatISOCombined(' ').ToStdWstring();
             item.put(L"time", time);
             if (i <= images) {
-                auto thumbnail = m_recent_projects.GetThumbnailUrl(i);
+                auto thumbnail = history.GetThumbnailUrl(i);
                 if (!thumbnail.empty()) item.put(L"image", thumbnail);
             }
         } else {
@@ -4926,37 +4955,28 @@ void MainFrame::open_recent_project(size_t file_id, wxString const & filename)
         if (msg.ShowModal() == wxID_YES)
         {
             m_recent_projects.RemoveFileFromHistory(file_id);
-            std::vector<std::string> recent_projects;
-            size_t count = m_recent_projects.GetCount();
-            for (size_t i = 0; i < count; ++i)
-            {
-                recent_projects.push_back(into_u8(m_recent_projects.GetHistoryFile(i)));
-            }
-            wxGetApp().app_config->set_recent_projects(recent_projects);
+            m_recent_projects.Save();
+            m_recent_3mf_projects.RemoveFileFromHistory(m_recent_3mf_projects.FindFileInHistory(filename));
+            m_recent_3mf_projects.Save();
             if (WebViewPanel* home = WebViewPanel::if_built())
                 home->SendRecentList(-1);
         }
     }
 }
 
-void MainFrame::remove_recent_project(size_t file_id, wxString const &filename)
+void MainFrame::remove_recent_project(size_t file_id, wxString const &filename, bool only_3mf)
 {
+    FileHistory& history = only_3mf ? m_recent_3mf_projects : m_recent_projects;
     if (file_id == size_t(-1)) {
         if (filename.IsEmpty())
-            while (m_recent_projects.GetCount() > 0)
-                m_recent_projects.RemoveFileFromHistory(0);
+            while (history.GetCount() > 0)
+                history.RemoveFileFromHistory(0);
         else
-            file_id = m_recent_projects.FindFileInHistory(filename);
+            file_id = history.FindFileInHistory(filename);
     }
     if (file_id != size_t(-1))
-        m_recent_projects.RemoveFileFromHistory(file_id);
-    std::vector<std::string> recent_projects;
-    size_t count = m_recent_projects.GetCount();
-    for (size_t i = 0; i < count; ++i)
-    {
-        recent_projects.push_back(into_u8(m_recent_projects.GetHistoryFile(i)));
-    }
-    wxGetApp().app_config->set_recent_projects(recent_projects);
+        history.RemoveFileFromHistory(file_id);
+    history.Save();
     if (WebViewPanel* home = WebViewPanel::if_built())
         home->SendRecentList(-1);
 }

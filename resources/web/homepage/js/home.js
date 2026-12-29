@@ -64,7 +64,7 @@ function Set_RecentFile_MouseRightBtn_Event()
 	$(".FileActionsRemove").mousedown(function(e){		
 		RightBtnFilePath=$(this).attr('fpath');
 		if(e.which == 1)
-			OnDeleteRecentFile();
+			OnDeleteRecentFile( $(this).closest(".FileItem") );
 		return false; // Block events from parent
 	});
 
@@ -110,7 +110,7 @@ function HandleStudio( pVal )
 	let strCmd = pVal['command'];
 	
 	if (strCmd == "get_recent_projects") {
-    ShowRecentFileList(pVal["response"]);
+    ShowRecentFileList(pVal["response"], pVal["projects"]);
   } else if (strCmd == "orca_userlogin") {
     SetOrcaLoginInfo(pVal["data"]["avatar"], pVal["data"]["name"], pVal["data"]["account"]);
   } else if (strCmd == "orca_useroffline") {
@@ -346,7 +346,7 @@ function SetMallUrl( strUrl )
 }
 
 
-function ShowRecentFileList( pList )
+function RecentCardsHtml( pList )
 {
 	let nTotal=pList.length;
 	
@@ -389,11 +389,18 @@ function ShowRecentFileList( pList )
 		strHtml+=TmpHtml;
 	}
 	
-	$("#FileList").html(strHtml);	
+	return strHtml;
+}
+
+// The app keeps the two lists apart: a card removed from one stays in the other
+function ShowRecentFileList( pList, pProjects )
+{
+	$("#ProjectList").html(RecentCardsHtml(pProjects));
+	$("#FileList").html(RecentCardsHtml(pList));
 	TranslatePage();   // translate the data-i18n attributes on the freshly inserted cards
 	
     Set_RecentFile_MouseRightBtn_Event();
-	UpdateRecentClearBtnDisplay();
+	UpdateRecentDisplay();
 }
 /*
 function ShowRecnetFileContextMenu()
@@ -486,21 +493,14 @@ function OnOpenRecentFile( strPath )
 	SendWXMessage( JSON.stringify(tSend) );	
 }
 
-function OnDeleteRecentFile( )
+function OnDeleteRecentFile( pCard )
 {
 	//Clear in UI
 	//$("#recnet_context_menu").hide();
 	
-	let AllFile=$(".FileItem");
-	let nFile=AllFile.length;
-	for(let p=0;p<nFile;p++)
-	{
-		let pp=AllFile[p].getAttribute("fpath");
-		if(pp==RightBtnFilePath)
-			$(AllFile[p]).remove();
-	}	
-	
-	UpdateRecentClearBtnDisplay();
+	let bProject=pCard.closest("#ProjectList").length>0;
+	pCard.remove();
+	UpdateRecentDisplay();
 	
 	//Send Msg to C++
 	var tSend={};
@@ -508,25 +508,31 @@ function OnDeleteRecentFile( )
 	tSend['command']="homepage_delete_recentfile";
 	tSend['data']={};
 	tSend['data']['path']=RightBtnFilePath;
+	tSend['data']['only_3mf']=bProject;
 	
 	SendWXMessage( JSON.stringify(tSend) );
 }
 
-function OnDeleteAllRecentFiles()
+function OnDeleteAllRecentFiles( bProject )
 {
-	$('#FileList').html('');
-	UpdateRecentClearBtnDisplay();
+	$(bProject ? '#ProjectList' : '#FileList').html('');
+	UpdateRecentDisplay();
 	
 	var tSend={};
 	tSend['sequence_id']=Math.round(new Date() / 1000);
 	tSend['command']="homepage_delete_all_recentfile";
+	tSend['data']={};
+	tSend['data']['only_3mf']=bProject;
 	
 	SendWXMessage( JSON.stringify(tSend) );
 }
 
-function UpdateRecentClearBtnDisplay()
+// Hide the projects section and the Clear all button of the files while their list is empty
+function UpdateRecentDisplay()
 {
-    let AllFile=$(".FileItem");
+	$("#RecentProjectArea").toggle( $("#ProjectList .FileItem").length>0 );
+
+    let AllFile=$("#FileList .FileItem");
 	let nFile=AllFile.length;	
 	if( nFile>0 )
 		$("#RecentClearAllBtn").show();

@@ -86,6 +86,7 @@ static json home_page_strings()
         {"new_project", _u8L("New Project")},
         {"create_new_project", _u8L("Create new project")},
         {"open_project", _u8L("Open Project")},
+        {"recent_projects", _u8L("Recent Projects")},
         {"recently_opened", _u8L("Recently opened")},
         {"clear_all", _u8L("Clear all")},
         {"remove", _u8L("Remove")},
@@ -807,10 +808,13 @@ void WebViewPanel::SendRecentList(int images)
 {
     boost::property_tree::wptree req;
     boost::property_tree::wptree data;
+    boost::property_tree::wptree projects;
     wxGetApp().mainframe->get_recent_projects(data, images);
+    wxGetApp().mainframe->get_recent_projects(projects, images, true);
     req.put(L"sequence_id", "");
     req.put(L"command", L"get_recent_projects");
     req.put_child(L"response", data);
+    req.put_child(L"projects", projects);
     std::wostringstream oss;
     pt::write_json(oss, req, false);
     RunScript(wxString::Format("window.postMessage(%s)", oss.str()));

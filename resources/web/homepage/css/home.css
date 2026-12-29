@@ -626,25 +626,48 @@ body.cloud-mode #LeftBoard
 }
 
 
+#RecentProjectArea
+{
+	margin-top: 10px;
+	flex: 0 0 auto;
+	display: none; /* shown by UpdateRecentDisplay in js/home.js */
+}
+
+/* One row that scrolls sideways, so the files below keep their space */
+#ProjectList
+{
+	display: flex;
+	overflow-x: auto;
+}
+
+#ProjectList .FileItem
+{
+	flex: 0 0 auto;
+}
+
 #RecentFileArea
 {
 	margin-top: 10px;
-	flex: 1;
+	flex: 1 0 330px; /* at least the title and one row of files; a shorter window scrolls the page */
 	display: flex;
 	flex-direction: column;
 	min-height: 0;
 }
 
-#RecentTitleBlock
+.RecentTitleBlock
 {
 	display:flex;
 	align-items: center;
 	padding: 6px 0px;
 }
 
-#RecentClearAllBtn
+.RecentClearBtn
 {
 	margin-left: 20px;
+}
+
+#RecentClearAllBtn
+{
 	display: none;
 }
 

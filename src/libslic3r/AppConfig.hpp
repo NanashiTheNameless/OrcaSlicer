@@ -404,8 +404,9 @@ public:
 	void                set_loading_path(const std::string& path) { m_loading_path = path; }
 	std::string         loading_path() { return (m_loading_path.empty() ? config_path() : m_loading_path); }
 
-    std::vector<std::string> get_recent_projects() const;
-    void set_recent_projects(const std::vector<std::string>& recent_projects);
+    // Newest first. "recent_projects" holds every recent file, "recent_3mf_projects" the 3MF projects alone.
+    std::vector<std::string> get_recent_projects(const std::string& section = "recent_projects") const;
+    void set_recent_projects(const std::vector<std::string>& recent_projects, const std::string& section = "recent_projects");
 
     // Orca: keys of the favorite sparse infill patterns, listed first in the pattern list.
     std::vector<std::string> get_favorite_sparse_infill_patterns() const;

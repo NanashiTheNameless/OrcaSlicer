@@ -128,10 +128,17 @@
 	</div>
 	
 	<div id="DebugText"></div>	
+	<div id="RecentProjectArea">
+		<div class="RecentTitleBlock">
+			<div class="Content-Title TextS1" data-i18n="recent_projects">Recent Projects</div>
+			<div id="ProjectClearAllBtn" class="RecentClearBtn ButtonStyleRegular ButtonTypeWindow" onClick="OnDeleteAllRecentFiles(true)" data-i18n="clear_all">Clear all</div>
+		</div>
+		<div id="ProjectList" class="thin-scroll"></div> <!-- same cards as FileList -->
+	</div>
 	<div id="RecentFileArea">
-		<div id="RecentTitleBlock">
+		<div class="RecentTitleBlock">
 		    <div id="RecentTitle" class="Content-Title TextS1" data-i18n="recently_opened">Recently opened</div>
-			<div id="RecentClearAllBtn" class="ButtonStyleRegular ButtonTypeWindow" onClick="OnDeleteAllRecentFiles()" data-i18n="clear_all">Clear all</div>
+			<div id="RecentClearAllBtn" class="RecentClearBtn ButtonStyleRegular ButtonTypeWindow" onClick="OnDeleteAllRecentFiles(false)" data-i18n="clear_all">Clear all</div>
 		</div>
 		<div id="FileList" class="thin-scroll">
 			<!-- EXAMPLE GENERATED BLOCK

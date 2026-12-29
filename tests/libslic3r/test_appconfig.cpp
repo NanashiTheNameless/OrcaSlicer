@@ -425,3 +425,16 @@ TEST_CASE("The Stealth mode setting stays on after sign-in", "[AppConfig]") {
 
     CHECK(config.get_stealth_mode());
 }
+
+TEST_CASE("The recent 3MF projects are kept apart from the recent files", "[AppConfig]") {
+    AppConfig config;
+    const std::vector<std::string> files{"b.stl", "a.3mf"};
+    const std::vector<std::string> projects{"a.3mf"};
+    config.set_recent_projects(files);
+    config.set_recent_projects(projects, "recent_3mf_projects");
+    CHECK(config.get_recent_projects() == files);
+
+    config.set_recent_projects({});
+    CHECK(config.get_recent_projects().empty());
+    CHECK(config.get_recent_projects("recent_3mf_projects") == projects);
+}

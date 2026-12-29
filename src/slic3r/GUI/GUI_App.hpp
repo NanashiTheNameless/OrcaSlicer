@@ -613,7 +613,7 @@ public:
     void            download_project(std::string project_id);
     void            request_project_download(std::string project_id);
     void            request_open_project(std::string project_id);
-    void            request_remove_project(std::string project_id);
+    void            request_remove_project(std::string project_id, bool only_3mf = false);
 
     void            handle_http_error(unsigned int status, std::string body, const std::string& provider = "");
     void            on_http_error(wxCommandEvent &evt);

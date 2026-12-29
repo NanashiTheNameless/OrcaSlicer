@@ -5923,12 +5923,12 @@ std::string GUI_App::handle_web_request(std::string cmd)
                     pt::ptree                    data_node = root.get_child("data");
                     boost::optional<std::string> path      = data_node.get_optional<std::string>("path");
                     if (path.has_value()) {
-                        this->request_remove_project(path.value());
+                        this->request_remove_project(path.value(), data_node.get<bool>("only_3mf", false));
                     }
                 }
             }
             else if (command_str.compare("homepage_delete_all_recentfile") == 0) {
-                this->request_remove_project("");
+                this->request_remove_project("", root.get<bool>("data.only_3mf", false));
             }
             else if (command_str.compare("homepage_explore_recentfile") == 0) {
                 if (root.get_child_optional("data") != boost::none) {
@@ -6106,9 +6106,9 @@ void GUI_App::request_open_project(std::string project_id)
         CallAfter([this, project_id] { mainframe->open_recent_project(-1, wxString::FromUTF8(project_id)); });
 }
 
-void GUI_App::request_remove_project(std::string project_id)
+void GUI_App::request_remove_project(std::string project_id, bool only_3mf)
 {
-    mainframe->remove_recent_project(-1, wxString::FromUTF8(project_id));
+    mainframe->remove_recent_project(-1, wxString::FromUTF8(project_id), only_3mf);
 }
 
 void GUI_App::handle_http_error(unsigned int status, std::string body, const std::string& provider)

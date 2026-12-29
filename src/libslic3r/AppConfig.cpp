@@ -1567,10 +1567,10 @@ std::string AppConfig::get_last_dir() const
     return std::string();
 }
 
-std::vector<std::string> AppConfig::get_recent_projects() const
+std::vector<std::string> AppConfig::get_recent_projects(const std::string& section) const
 {
     std::vector<std::string> ret;
-    const auto it = m_storage.find("recent_projects");
+    const auto it = m_storage.find(section);
     if (it != m_storage.end())
     {
         for (const std::map<std::string, std::string>::value_type& item : it->second)
@@ -1581,19 +1581,21 @@ std::vector<std::string> AppConfig::get_recent_projects() const
     return ret;
 }
 
-void AppConfig::set_recent_projects(const std::vector<std::string>& recent_projects)
+void AppConfig::set_recent_projects(const std::vector<std::string>& recent_projects, const std::string& section)
 {
-    auto it = m_storage.find("recent_projects");
-    if (it == m_storage.end())
-        it = m_storage.insert(std::map<std::string, std::map<std::string, std::string>>::value_type("recent_projects", std::map<std::string, std::string>())).first;
-
-    it->second.clear();
+    std::map<std::string, std::string> entries;
     for (unsigned int i = 0; i < (unsigned int)recent_projects.size(); ++i)
     {
         auto n = std::to_string(i + 1);
         if (n.length() == 1) n = "00" + n;
         else if (n.length() == 2) n = "0" + n;
-        it->second[n] = recent_projects[i];
+        entries[n] = recent_projects[i];
+    }
+
+    std::map<std::string, std::string>& stored = m_storage[section];
+    if (stored != entries) {
+        stored  = std::move(entries);
+        m_dirty = true;
     }
 }
 

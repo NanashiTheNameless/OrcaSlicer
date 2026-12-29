@@ -472,7 +472,7 @@ wxString TroubleshootDialog::GetConfigStr()
     } catch (const nlohmann::json::exception&) {
         return "{}";
     }
-    for (const auto& key : std::vector<std::string>{"recent_projects", "recent", "custom_color_list", "orca_presets"})
+    for (const auto& key : std::vector<std::string>{"recent_projects", "recent_3mf_projects", "recent", "custom_color_list", "orca_presets"})
         root.erase(key);
     if (root.contains("app")) {
         for (const auto& key : std::vector<std::string>{"last_backup_path", "last_export_path", "download_path", "slicer_uuid", "preset_folder"})

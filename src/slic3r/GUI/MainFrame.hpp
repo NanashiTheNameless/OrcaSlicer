@@ -300,7 +300,8 @@ class MainFrame : public DPIFrame
 
     struct FileHistory : wxFileHistory
     {
-        FileHistory(int max) : wxFileHistory(max) {}
+        // config_section: where AppConfig keeps this list
+        FileHistory(int max, std::string config_section) : wxFileHistory(max), m_config_section(std::move(config_section)) {}
         std::wstring GetThumbnailUrl(int index) const;
         bool        GetPublished(int index) const;
 
@@ -311,13 +312,19 @@ class MainFrame : public DPIFrame
         void LoadThumbnails();
 
         void SetMaxFiles(int max);
+
+        // Reads the list from AppConfig, and writes it back.
+        void Load();
+        void Save() const;
     private:
+        std::string             m_config_section;
         std::deque<std::string> m_thumbnails;
         std::deque<bool>        m_published_files; // parallel to m_thumbnails: is it a published 3mf?
         bool m_load_called = false;
     };
 
-    FileHistory m_recent_projects;
+    FileHistory m_recent_projects;     // every recent file
+    FileHistory m_recent_3mf_projects; // the 3MF projects alone; kept apart, so other files never push one out
 
     enum class ESettingsLayout
     {
@@ -505,9 +512,10 @@ public:
                                 std::string* error = nullptr);
 
     void        add_to_recent_projects(const wxString& filename);
-    void        get_recent_projects(boost::property_tree::wptree &tree, int images);
+    // only_3mf picks the list of 3MF projects instead of the list of all recent files.
+    void        get_recent_projects(boost::property_tree::wptree &tree, int images, bool only_3mf = false);
     void        open_recent_project(size_t file_id, wxString const & filename);
-    void        remove_recent_project(size_t file_id, wxString const &filename);
+    void        remove_recent_project(size_t file_id, wxString const &filename, bool only_3mf = false);
 
     void        technology_changed();
 
