@@ -366,6 +366,7 @@ private:
 
     VersionInfo version_info;
     VersionInfo privacy_version_info;
+    wxTimer*    m_idle_memory_trim_timer { nullptr };
     static std::string version_display;
     HMSQuery    *hms_query { nullptr };
     FilamentColorCodeQuery* m_filament_color_code_query{ nullptr };
