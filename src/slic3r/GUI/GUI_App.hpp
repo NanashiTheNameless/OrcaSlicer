@@ -62,6 +62,7 @@ class wxDataViewCtrl;
 class wxBookCtrlBase;
 class wxGLCanvas;
 class wxGLContext;
+class wxTimer;
 // BBS
 class Notebook;
 struct wxLanguageInfo;

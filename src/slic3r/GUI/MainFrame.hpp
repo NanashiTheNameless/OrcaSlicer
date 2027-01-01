@@ -314,8 +314,8 @@ class MainFrame : public DPIFrame
         void SetMaxFiles(int max);
 
         // Reads the list from AppConfig, and writes it back.
-        void Load();
-        void Save() const;
+        void LoadFromConfig();
+        void SaveToConfig() const;
     private:
         std::string             m_config_section;
         std::deque<std::string> m_thumbnails;

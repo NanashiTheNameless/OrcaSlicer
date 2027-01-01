@@ -3458,8 +3458,8 @@ void MainFrame::init_menubar_as_editor()
             config.set_recent_projects(projects, "recent_3mf_projects");
             config.set_bool("recent_3mf_projects_created", true);
         }
-        m_recent_projects.Load();
-        m_recent_3mf_projects.Load();
+        m_recent_projects.LoadFromConfig();
+        m_recent_3mf_projects.LoadFromConfig();
 
         Bind(wxEVT_UPDATE_UI, [this](wxUpdateUIEvent& evt) { evt.Enable(can_open_project() && (m_recent_projects.GetCount() > 0)); }, recent_projects_submenu->GetId());
 
@@ -4206,7 +4206,7 @@ void MainFrame::set_max_recent_count(int max)
         const size_t count = history->GetCount();
         history->SetMaxFiles(max);
         if (count != history->GetCount()) {
-            history->Save();
+            history->SaveToConfig();
             shortened = true;
         }
     }
@@ -4817,10 +4817,10 @@ void MainFrame::add_to_recent_projects(const wxString& filename)
     if (wxFileExists(filename))
     {
         m_recent_projects.AddFileToHistory(filename);
-        m_recent_projects.Save();
+        m_recent_projects.SaveToConfig();
         if (is_3mf_project(into_u8(filename))) {
             m_recent_3mf_projects.AddFileToHistory(filename);
-            m_recent_3mf_projects.Save();
+            m_recent_3mf_projects.SaveToConfig();
         }
         if (WebViewPanel* home = WebViewPanel::if_built())
             home->SendRecentList(0);
@@ -4891,7 +4891,7 @@ inline void MainFrame::FileHistory::SetMaxFiles(int max)
         RemoveFileFromHistory(--numFiles);
 }
 
-void MainFrame::FileHistory::Load()
+void MainFrame::FileHistory::LoadFromConfig()
 {
     std::vector<std::string> files = wxGetApp().app_config->get_recent_projects(m_config_section);
     std::reverse(files.begin(), files.end());
@@ -4900,7 +4900,7 @@ void MainFrame::FileHistory::Load()
     LoadThumbnails();
 }
 
-void MainFrame::FileHistory::Save() const
+void MainFrame::FileHistory::SaveToConfig() const
 {
     std::vector<std::string> files;
     for (size_t i = 0; i < GetCount(); ++i)
@@ -4955,9 +4955,9 @@ void MainFrame::open_recent_project(size_t file_id, wxString const & filename)
         if (msg.ShowModal() == wxID_YES)
         {
             m_recent_projects.RemoveFileFromHistory(file_id);
-            m_recent_projects.Save();
+            m_recent_projects.SaveToConfig();
             m_recent_3mf_projects.RemoveFileFromHistory(m_recent_3mf_projects.FindFileInHistory(filename));
-            m_recent_3mf_projects.Save();
+            m_recent_3mf_projects.SaveToConfig();
             if (WebViewPanel* home = WebViewPanel::if_built())
                 home->SendRecentList(-1);
         }
@@ -4976,7 +4976,7 @@ void MainFrame::remove_recent_project(size_t file_id, wxString const &filename, 
     }
     if (file_id != size_t(-1))
         history.RemoveFileFromHistory(file_id);
-    history.Save();
+    history.SaveToConfig();
     if (WebViewPanel* home = WebViewPanel::if_built())
         home->SendRecentList(-1);
 }
